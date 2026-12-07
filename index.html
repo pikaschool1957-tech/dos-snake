@@ -2,10 +2,10 @@
 <html lang="he" dir="ltr">
 <head>
     <meta charset="UTF-8">
+    <!-- Prevent accidental zooming/pinching on smartphones while keeping viewport responsive -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Retro DOS Snake Game</title>
     <style>
-        /* איפוס בסיסי ומניעת גלילה, זום או ריענון במשיכה במובייל */
         * {
             box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
@@ -21,23 +21,13 @@
             flex-direction: column;
             align-items: center;
             justify-content: space-between;
-            height: 100dvh;
+            height: 100%;
             width: 100%;
             margin: 0;
-            padding: 12px 10px 18px 10px;
+            padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
             overflow: hidden;
             touch-action: none;
             overscroll-behavior: none;
-        }
-
-        /* כותרת רטרו רספונסיבית */
-        h1 {
-            margin: 0;
-            font-size: clamp(1.1rem, 5vw, 1.65rem);
-            text-shadow: 0 0 6px #00ff00;
-            letter-spacing: 1px;
-            text-align: center;
-            width: min(90vw, 360px);
         }
 
         /* אזור המשחק המרכזי */
@@ -47,18 +37,20 @@
             align-items: center;
             justify-content: center;
             width: 100%;
+            flex-shrink: 0;
         }
 
-        /* מסגרת הקנבס הרספונסיבית */
+        /* מסגרת הקנבס הרספונסיבית המחושבת דינמית לפי התצוגה בפועל */
         #game-container {
             position: relative;
-            width: min(90vw, 360px);
-            aspect-ratio: 1 / 1;
+            width: 280px;
+            height: 280px;
             border: 3px solid #00ff00;
             box-shadow: 0 0 15px rgba(0, 255, 0, 0.45);
             background-color: #000;
             border-radius: 4px;
             overflow: hidden;
+            flex-shrink: 0;
         }
 
         /* קנבס ששומר על רזולוציה לוגית 400x400 ומתאים עצמו לגודל המסך */
@@ -67,33 +59,35 @@
             display: block;
             width: 100%;
             height: 100%;
+            image-rendering: pixelated;
             touch-action: none;
         }
 
-        /* פאנל ניקוד וסטטוס שרת */
+        /* פאנל ניקוד ושיא מקומי */
         #stats-panel {
-            margin-top: 10px;
+            margin-top: 8px;
             font-size: clamp(0.85rem, 3.6vw, 1.05rem);
-            width: min(90vw, 360px);
+            width: 280px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 6px 8px;
+            padding: 5px 10px;
             border: 1px solid rgba(0, 255, 0, 0.4);
             background: rgba(0, 255, 0, 0.05);
             border-radius: 4px;
+            flex-shrink: 0;
         }
 
-        .server-status {
+        .best-score {
             color: #ffaa00;
-            text-shadow: 0 0 4px rgba(255, 170, 0, 0.5);
+            text-shadow: 0 0 4px rgba(255, 170, 0, 0.4);
         }
 
-        /* מסך סיום משחק (Game Over Overlay) בסגנון DOS */
+        /* Retro DOS Game Over Overlay (replaces alert()) */
         #game-over-overlay {
             position: absolute;
             inset: 0;
-            background: rgba(0, 0, 0, 0.88);
+            background-color: rgba(0, 0, 0, 0.88);
             display: none;
             flex-direction: column;
             align-items: center;
@@ -101,200 +95,243 @@
             text-align: center;
             padding: 16px;
             z-index: 10;
+            border: 2px dashed #00ff00;
+            margin: 8px;
         }
 
         #game-over-overlay.active {
             display: flex;
         }
 
-        .dos-box {
-            border: 2px solid #00ff00;
-            padding: 16px 20px;
-            background-color: #050505;
-            box-shadow: 0 0 15px rgba(0, 255, 0, 0.6);
-            width: 88%;
-        }
-
-        .dos-title {
-            font-size: clamp(1.2rem, 5vw, 1.5rem);
-            font-weight: bold;
+        .overlay-title {
             color: #ff3333;
-            text-shadow: 0 0 6px #ff0000;
+            font-size: clamp(1.25rem, 5vw, 1.6rem);
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(255, 51, 51, 0.8);
             margin-bottom: 8px;
         }
 
-        .dos-score {
-            font-size: clamp(0.95rem, 4vw, 1.15rem);
-            margin-bottom: 16px;
+        .overlay-score {
             color: #00ff00;
+            font-size: clamp(1rem, 4vw, 1.2rem);
+            margin-bottom: 18px;
         }
 
-        #restart-btn {
-            background-color: #000;
+        .dos-btn {
+            background-color: #002200;
             color: #00ff00;
             border: 2px solid #00ff00;
             font-family: 'Courier New', Courier, monospace;
-            font-size: clamp(1rem, 4.2vw, 1.2rem);
+            font-size: clamp(0.95rem, 3.8vw, 1.1rem);
             font-weight: bold;
-            padding: 12px 22px;
+            padding: 10px 20px;
             cursor: pointer;
-            box-shadow: 0 0 8px rgba(0, 255, 0, 0.4);
-            transition: background-color 0.1s, color 0.1s, transform 0.05s;
-            width: 100%;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.4);
+            border-radius: 4px;
+            transition: background-color 0.12s, transform 0.08s;
         }
 
-        #restart-btn:active, #restart-btn:hover {
+        .dos-btn:hover,
+        .dos-btn:active {
             background-color: #00ff00;
             color: #000;
-        }
-
-        #restart-btn:active {
             transform: scale(0.97);
         }
 
-        /* בקר חצים וירטואלי (D-Pad) מותאם לאגודלים במובייל */
+        /* On-Screen Retro DOS Directional D-Pad */
         #dpad-container {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             grid-template-rows: repeat(3, 1fr);
             gap: 6px;
-            width: min(62vw, 220px);
-            height: min(62vw, 220px);
-            margin-top: 8px;
+            width: 180px;
+            height: 180px;
+            margin: auto 0;
+            flex-shrink: 0;
         }
 
         .dpad-btn {
-            background-color: #080808;
+            background-color: #0a1a0a;
             color: #00ff00;
             border: 2px solid #00ff00;
             border-radius: 8px;
             font-family: 'Courier New', Courier, monospace;
-            font-size: clamp(1.2rem, 5vw, 1.6rem);
+            font-size: clamp(1.1rem, 4.5vw, 1.45rem);
             font-weight: bold;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
             box-shadow: 0 0 8px rgba(0, 255, 0, 0.25), inset 0 0 6px rgba(0, 255, 0, 0.15);
-            transition: background-color 0.06s, color 0.06s, transform 0.06s;
+            transition: background-color 0.08s, transform 0.08s;
             touch-action: none;
         }
 
-        .dpad-btn:active, .dpad-btn.pressed {
+        .dpad-btn:active,
+        .dpad-btn.pressed {
             background-color: #00ff00;
             color: #000;
-            box-shadow: 0 0 14px #00ff00;
+            box-shadow: 0 0 14px rgba(0, 255, 0, 0.8);
             transform: scale(0.94);
         }
 
-        #btn-up    { grid-column: 2; grid-row: 1; }
-        #btn-left  { grid-column: 1; grid-row: 2; }
-        #btn-right { grid-column: 3; grid-row: 2; }
-        #btn-down  { grid-column: 2; grid-row: 3; }
-
+        .dpad-up { grid-column: 2; grid-row: 1; }
+        .dpad-left { grid-column: 1; grid-row: 2; }
         .dpad-center {
             grid-column: 2;
             grid-row: 2;
-            border: 1px dashed rgba(0, 255, 0, 0.25);
-            border-radius: 50%;
-            margin: 14px;
+            border: 1px dashed rgba(0, 255, 0, 0.35);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            color: rgba(0, 255, 0, 0.6);
+            pointer-events: none;
         }
-
-        /* התאמה למסכים נמוכים מאוד (למשל במצב מאוזן או מסכים קטנים) */
-        @media (max-height: 640px) {
-            #game-container {
-                width: min(75vw, 270px);
-            }
-            #stats-panel {
-                width: min(75vw, 270px);
-                margin-top: 6px;
-                padding: 4px 6px;
-            }
-            #dpad-container {
-                width: 170px;
-                height: 170px;
-                gap: 4px;
-            }
-        }
+        .dpad-right { grid-column: 3; grid-row: 2; }
+        .dpad-down { grid-column: 2; grid-row: 3; }
     </style>
 </head>
 <body>
 
-    <h1>C:\GAMES\SNAKE.EXE</h1>
-    
     <div id="main-wrapper">
         <div id="game-container">
             <canvas id="gameCanvas" width="400" height="400"></canvas>
-            
-            <!-- מסך סיום משחק מובנה ללא חסימת דפדפן -->
+
+            <!-- Retro DOS Game Over Overlay -->
             <div id="game-over-overlay">
-                <div class="dos-box">
-                    <div class="dos-title">*** GAME OVER ***</div>
-                    <div class="dos-score">FINAL SCORE: <span id="final-score">0</span></div>
-                    <button id="restart-btn" type="button">[ RESTART ]</button>
-                </div>
+                <div class="overlay-title">SYSTEM HALTED!</div>
+                <div class="overlay-score">FINAL SCORE: <span id="final-score">0</span></div>
+                <button id="retry-btn" class="dos-btn" type="button">[ RETRY / PLAY AGAIN ]</button>
             </div>
         </div>
 
         <div id="stats-panel">
             <div>SCORE: <span id="score">0</span></div>
-            <div class="server-status" id="serverFrame">SERVER FRAME: N/A</div>
+            <div class="best-score">BEST: <span id="high-score">0</span></div>
         </div>
     </div>
 
-    <!-- שלט D-Pad מותאם למובייל -->
-    <div id="dpad-container" aria-label="Game Controls">
-        <button id="btn-up" class="dpad-btn" type="button" aria-label="Up">▲</button>
-        <button id="btn-left" class="dpad-btn" type="button" aria-label="Left">◄</button>
-        <div class="dpad-center"></div>
-        <button id="btn-right" class="dpad-btn" type="button" aria-label="Right">►</button>
-        <button id="btn-down" class="dpad-btn" type="button" aria-label="Down">▼</button>
+    <!-- On-Screen Retro DOS D-Pad for Mobile Play -->
+    <div id="dpad-container" aria-label="Directional Controls">
+        <button type="button" class="dpad-btn dpad-up" data-dir="UP" aria-label="Up">▲</button>
+        <button type="button" class="dpad-btn dpad-left" data-dir="LEFT" aria-label="Left">◄</button>
+        <div class="dpad-center">DOS</div>
+        <button type="button" class="dpad-btn dpad-right" data-dir="RIGHT" aria-label="Right">►</button>
+        <button type="button" class="dpad-btn dpad-down" data-dir="DOWN" aria-label="Down">▼</button>
     </div>
 
     <script>
         const canvas = document.getElementById("gameCanvas");
         const ctx = canvas.getContext("2d");
+        const gameContainer = document.getElementById("game-container");
+        const statsPanel = document.getElementById("stats-panel");
+        const dpadContainer = document.getElementById("dpad-container");
         const gameOverOverlay = document.getElementById("game-over-overlay");
-        const restartBtn = document.getElementById("restart-btn");
         const scoreEl = document.getElementById("score");
+        const highScoreEl = document.getElementById("high-score");
         const finalScoreEl = document.getElementById("final-score");
+        const retryBtn = document.getElementById("retry-btn");
 
         const gridSize = 20;
-        const tileCount = canvas.width / gridSize;
+        const tileCount = canvas.width / gridSize; // 20x20 grid
 
         let snake = [{ x: 10, y: 10 }];
         let food = { x: 5, y: 5 };
-        
-        // כיוון תנועה נוכחי וכיוון מתוכנן לפריים הבא (מונע התנגשות עצמית של 180 מעלות בלחיצות מהירות)
         let dx = 1;
         let dy = 0;
         let nextDx = 1;
         let nextDy = 0;
-        
+        let directionLocked = false; // Prevents accidental double-turn self-collision per tick
         let score = 0;
+        let highScore = 0;
+        try {
+            highScore = Number(localStorage.getItem("dosSnakeHighScore") || 0);
+        } catch (err) {
+            highScore = 0;
+        }
         let isGameOver = false;
         let gameInterval = null;
 
-        // הפעלת המשחק
-        function startGame() {
-            placeFood();
+        highScoreEl.innerText = highScore;
+
+        // התאמה דינמית של גודל הלוח והמקשים לשטח התצוגה הנראה בפועל (כולל סרגלי דפדפן ומקלדת)
+        function fitToActualViewport() {
+            const vv = window.visualViewport;
+            const rawWidth = vv && vv.width > 0 ? vv.width : (window.innerWidth || document.documentElement.clientWidth || 360);
+            const rawHeight = vv && vv.height > 0 ? vv.height : (window.innerHeight || document.documentElement.clientHeight || 640);
+
+            const viewportWidth = Math.max(240, rawWidth);
+            const viewportHeight = Math.max(360, rawHeight);
+
+            document.body.style.height = `${Math.floor(viewportHeight)}px`;
+
+            const horizontalPadding = 24;
+            const verticalPadding = 28;
+            const statsHeight = statsPanel.offsetHeight > 0 ? statsPanel.offsetHeight : 34;
+            const statsMargin = 8;
+            const gapBetweenBoardAndPad = 14;
+
+            const availableWidth = Math.max(180, viewportWidth - horizontalPadding);
+            const availableHeight = Math.max(260, viewportHeight - verticalPadding - statsHeight - statsMargin - gapBetweenBoardAndPad);
+
+            // חישוב גודל ה-D-Pad כך שיישאר נוח ללחיצה וישאיר מקסימום מקום ריבועי ללוח
+            const isCompactHeight = viewportHeight < 640;
+            const dpadRatio = isCompactHeight ? 0.34 : 0.36;
+            const dpadSize = Math.floor(Math.max(126, Math.min(200, availableHeight * dpadRatio, availableWidth * 0.56)));
+
+            const maxBoardByHeight = availableHeight - dpadSize;
+            const maxBoardByWidth = Math.min(availableWidth, 440);
+            const boardSize = Math.floor(Math.max(150, Math.min(maxBoardByWidth, maxBoardByHeight)));
+
+            gameContainer.style.width = `${boardSize}px`;
+            gameContainer.style.height = `${boardSize}px`;
+            statsPanel.style.width = `${boardSize}px`;
+
+            dpadContainer.style.width = `${dpadSize}px`;
+            dpadContainer.style.height = `${dpadSize}px`;
+
             draw();
-            if (gameInterval) clearInterval(gameInterval);
-            gameInterval = setInterval(updateGame, 100);
-            // בדיקת סטטוס השרת בלופ קבוע
-            setInterval(fetchServerStatus, 500);
         }
 
-        // פונקציה מאוחדת לשינוי כיוון (משותפת למקלדת, מגע והחלקות)
+        // הפעלת המשחק
+        function startGame() {
+            resetState();
+            fitToActualViewport();
+            draw();
+            if (gameInterval) clearInterval(gameInterval);
+            gameInterval = setInterval(updateGame, 110);
+        }
+
+        // איפוס משתני המשחק
+        function resetState() {
+            snake = [{ x: 10, y: 10 }];
+            dx = 1;
+            dy = 0;
+            nextDx = 1;
+            nextDy = 0;
+            directionLocked = false;
+            score = 0;
+            isGameOver = false;
+            scoreEl.innerText = score;
+            gameOverOverlay.classList.remove("active");
+            placeFood();
+        }
+
+        // שינוי כיוון בטוח (מונע סיבוב כפול באותו פריים)
         function setDirection(newDx, newDy) {
-            if (isGameOver) return;
-            // מונע פניית פרסה מיידית לכיוון ההפוך מהתנועה הנוכחית
+            if (isGameOver || directionLocked) return;
+
+            // מניעת פניית פרסה ישירה (180 מעלות)
             if (newDx !== 0 && dx === 0) {
                 nextDx = newDx;
                 nextDy = 0;
+                directionLocked = true;
             } else if (newDy !== 0 && dy === 0) {
                 nextDx = 0;
                 nextDy = newDy;
+                directionLocked = true;
             }
         }
 
@@ -302,9 +339,10 @@
         function updateGame() {
             if (isGameOver) return;
 
-            // עדכון הכיוון בפועל מהחוצץ
+            // החלת הכיוון שנבחר עבור פריים זה ושחרור הנעילה לפריים הבא
             dx = nextDx;
             dy = nextDy;
+            directionLocked = false;
 
             // תנועת הראש
             const head = { x: snake[0].x + dx, y: snake[0].y + dy };
@@ -330,6 +368,15 @@
             if (head.x === food.x && head.y === food.y) {
                 score += 10;
                 scoreEl.innerText = score;
+                if (score > highScore) {
+                    highScore = score;
+                    highScoreEl.innerText = highScore;
+                    try {
+                        localStorage.setItem("dosSnakeHighScore", String(highScore));
+                    } catch (err) {
+                        // התעלמות משגיאת אחסון בסביבות חסומות
+                    }
+                }
                 placeFood();
             } else {
                 // הסרת הזנב אם לא אכל
@@ -345,39 +392,34 @@
             ctx.fillStyle = "#000";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // רשת רקע עדינה בסגנון CRT
-            ctx.strokeStyle = "rgba(0, 255, 0, 0.06)";
-            ctx.lineWidth = 1;
-            for (let i = 0; i <= tileCount; i++) {
-                ctx.beginPath();
-                ctx.moveTo(i * gridSize, 0);
-                ctx.lineTo(i * gridSize, canvas.height);
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.moveTo(0, i * gridSize);
-                ctx.lineTo(canvas.width, i * gridSize);
-                ctx.stroke();
-            }
-
             // ציור הנחש (ירוק זוהר)
             ctx.fillStyle = "#00ff00";
             ctx.shadowBlur = 10;
             ctx.shadowColor = "#00ff00";
             for (let i = 0; i < snake.length; i++) {
-                ctx.fillRect(snake[i].x * gridSize + 1, snake[i].y * gridSize + 1, gridSize - 2, gridSize - 2);
+                ctx.fillRect(
+                    snake[i].x * gridSize,
+                    snake[i].y * gridSize,
+                    gridSize - 2,
+                    gridSize - 2
+                );
             }
 
             // ציור האוכל (אדום רטרו)
             ctx.fillStyle = "#ff0000";
             ctx.shadowColor = "#ff0000";
-            ctx.fillRect(food.x * gridSize + 1, food.y * gridSize + 1, gridSize - 2, gridSize - 2);
-            
+            ctx.fillRect(
+                food.x * gridSize,
+                food.y * gridSize,
+                gridSize - 2,
+                gridSize - 2
+            );
+
             // איפוס אפקט הזוהר
             ctx.shadowBlur = 0;
         }
 
-        // מיקום אוכל אקראי (מוודא שלא מופיע על גוף הנחש)
+        // מיקום אוכל אקראי (מוודא שלא נוצר על גוף הנחש)
         function placeFood() {
             let validPosition = false;
             while (!validPosition) {
@@ -387,33 +429,18 @@
             }
         }
 
-        // הצגת מסך סיום משחק
+        // הצגת מסך סיום משחק רטרו במקום alert()
         function triggerGameOver() {
             isGameOver = true;
             finalScoreEl.innerText = score;
             gameOverOverlay.classList.add("active");
         }
 
-        // איפוס והתחלה מחדש של המשחק
-        function resetGame() {
-            snake = [{ x: 10, y: 10 }];
-            dx = 1;
-            dy = 0;
-            nextDx = 1;
-            nextDy = 0;
-            score = 0;
-            isGameOver = false;
-            scoreEl.innerText = score;
-            gameOverOverlay.classList.remove("active");
-            placeFood();
-            draw();
-        }
-
-        // --- שליטת מקלדת (דסקטופ) ---
+        // האזנה למקשים (חצים, WASD, ו-Enter/Space לאתחול)
         window.addEventListener("keydown", e => {
             if (isGameOver && (e.key === "Enter" || e.key === " ")) {
                 e.preventDefault();
-                resetGame();
+                startGame();
                 return;
             }
 
@@ -445,101 +472,92 @@
             }
         });
 
-        // --- שליטת כפתורי D-Pad על המסך (תגובה מיידית ללא השהיה) ---
-        function bindDpadButton(buttonId, dirX, dirY) {
-            const btn = document.getElementById(buttonId);
-            const handlePress = (e) => {
-                e.preventDefault();
-                btn.classList.add("pressed");
-                setDirection(dirX, dirY);
-            };
-            const handleRelease = (e) => {
-                e.preventDefault();
-                btn.classList.remove("pressed");
-            };
-
-            btn.addEventListener("pointerdown", handlePress);
-            btn.addEventListener("pointerup", handleRelease);
-            btn.addEventListener("pointerleave", handleRelease);
-            btn.addEventListener("pointercancel", handleRelease);
-        }
-
-        bindDpadButton("btn-up", 0, -1);
-        bindDpadButton("btn-down", 0, 1);
-        bindDpadButton("btn-left", -1, 0);
-        bindDpadButton("btn-right", 1, 0);
-
-        // כפתור הפעלה מחדש במסך Game Over
-        restartBtn.addEventListener("pointerdown", (e) => {
-            e.preventDefault();
-            resetGame();
-        });
-        restartBtn.addEventListener("click", (e) => {
-            e.preventDefault();
-            resetGame();
-        });
-
-        // --- שליטת החלקת אצבע (Swipe Gestures) על המסך ---
+        // מחוות החלקה (Touch Swipe) על אזור המשחק
         let touchStartX = 0;
         let touchStartY = 0;
         const minSwipeDistance = 24;
 
-        canvas.addEventListener("touchstart", (e) => {
+        gameContainer.addEventListener("touchstart", e => {
             if (e.touches.length > 0) {
                 touchStartX = e.touches[0].clientX;
                 touchStartY = e.touches[0].clientY;
             }
-        }, { passive: false });
+        }, { passive: true });
 
-        canvas.addEventListener("touchmove", (e) => {
-            // מונע גלילה או משיכה של הדפדפן בזמן החלקה על הקנבס
+        gameContainer.addEventListener("touchmove", e => {
+            // מניעת גלילת מסך בזמן החלקה על הלוח
             e.preventDefault();
         }, { passive: false });
 
-        canvas.addEventListener("touchend", (e) => {
-            if (e.changedTouches.length === 0) return;
+        gameContainer.addEventListener("touchend", e => {
+            if (isGameOver || e.changedTouches.length === 0) return;
+
             const touchEndX = e.changedTouches[0].clientX;
             const touchEndY = e.changedTouches[0].clientY;
 
-            const deltaX = touchEndX - touchStartX;
-            const deltaY = touchEndY - touchStartY;
+            const diffX = touchEndX - touchStartX;
+            const diffY = touchEndY - touchStartY;
 
-            if (Math.abs(deltaX) < minSwipeDistance && Math.abs(deltaY) < minSwipeDistance) {
-                return;
+            if (Math.abs(diffX) < minSwipeDistance && Math.abs(diffY) < minSwipeDistance) {
+                return; // נגיעה קצרה מדי, לא החלקה
             }
 
-            if (Math.abs(deltaX) > Math.abs(deltaY)) {
-                // תנועה אופקית
-                if (deltaX > 0) {
+            if (Math.abs(diffX) > Math.abs(diffY)) {
+                // החלקה אופקית
+                if (diffX > 0) {
                     setDirection(1, 0);
                 } else {
                     setDirection(-1, 0);
                 }
             } else {
-                // תנועה אנכית
-                if (deltaY > 0) {
+                // החלקה אנכית
+                if (diffY > 0) {
                     setDirection(0, 1);
                 } else {
                     setDirection(0, -1);
                 }
             }
-        }, { passive: false });
+        }, { passive: true });
 
-        // פונקציה אופציונלית: טעינת נתונים משרת ה-C# שלך במידה והוא רץ ברקע
-        async function fetchServerStatus() {
-            try {
-                const response = await fetch('/status');
-                if (response.ok) {
-                    const data = await response.json();
-                    document.getElementById("serverFrame").innerText = `SERVER FRAME: ${data.currentFrame}/${data.totalFrames}`;
-                }
-            } catch (err) {
-                // השרת לא זמין (למשל כשזה רץ סטטית ב-GitHub Pages) - נשאר N/A בשקט
-            }
+        // חיבור כפתורי ה-D-Pad למגע ולעכבר
+        const dpadButtons = document.querySelectorAll(".dpad-btn");
+        dpadButtons.forEach(btn => {
+            const handleInput = e => {
+                e.preventDefault();
+                const dir = btn.getAttribute("data-dir");
+                btn.classList.add("pressed");
+                setTimeout(() => btn.classList.remove("pressed"), 100);
+
+                if (dir === "UP") setDirection(0, -1);
+                if (dir === "DOWN") setDirection(0, 1);
+                if (dir === "LEFT") setDirection(-1, 0);
+                if (dir === "RIGHT") setDirection(1, 0);
+            };
+
+            btn.addEventListener("touchstart", handleInput, { passive: false });
+            btn.addEventListener("mousedown", handleInput);
+        });
+
+        // כפתור התחלה מחדש במסך סיום המשחק
+        retryBtn.addEventListener("click", startGame);
+        retryBtn.addEventListener("touchend", e => {
+            e.preventDefault();
+            startGame();
+        });
+
+        // האזנה לשינויי גודל מסך, סיבוב מכשיר ושינויי סרגלי דפדפן
+        window.addEventListener("resize", fitToActualViewport);
+        window.addEventListener("orientationchange", () => setTimeout(fitToActualViewport, 120));
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener("resize", fitToActualViewport);
         }
 
         // התחלת המשחק עם טעינת הדף
         startGame();
+        window.addEventListener("load", () => {
+            fitToActualViewport();
+            if (!gameInterval) startGame();
+        });
     </script>
 </body>
 </html>
